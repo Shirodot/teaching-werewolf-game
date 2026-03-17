@@ -54,9 +54,28 @@ public class TeachingWerewolfGame { // 順手幫您修正了類別名稱的拼�
         Player[] players = new Player[n];
         
         // 【升級】可設定的角色數量 (Configurable role counts)
-        int numWolves = 1;
-        int numSeers = 1;
-        int numJesters = 1;
+        System.out.println("Enter number of Werewolves (1-" + (n-3) + "): ");
+        int numWolves = sc.nextInt();
+        while (numWolves < 1 || numWolves > n-3) {
+            System.out.println("Invalid. Enter 1 to " + (n-3) + ": ");
+            numWolves = sc.nextInt();
+        }
+        
+        System.out.println("Enter number of Seers (0-" + (n - numWolves - 2) + "): ");
+        int numSeers = sc.nextInt();
+        while (numSeers < 0 || numSeers > n - numWolves - 2) {
+            System.out.println("Invalid. Enter 0 to " + (n - numWolves - 2) + ": ");
+            numSeers = sc.nextInt();
+        }
+        
+        System.out.println("Enter number of Jesters (0-" + (n - numWolves - numSeers - 1) + "): ");
+        int numJesters = sc.nextInt();
+        while (numJesters < 0 || numJesters > n - numWolves - numSeers - 1) {
+            System.out.println("Invalid. Enter 0 to " + (n - numWolves - numSeers - 1) + ": ");
+            numJesters = sc.nextInt();
+        }
+        
+        int numVillagers = n - numWolves - numSeers - numJesters;
         
         // 準備角色陣列來進行洗牌分配
         String[] roles = new String[n];
@@ -106,31 +125,52 @@ public class TeachingWerewolfGame { // 順手幫您修正了類別名稱的拼�
             System.out.println("\nNight falls...");
 
             // --- 狼人階段 (保留您原本的邏輯) ---
-            int aliveWereWolf = findAliveRole(players, "Werewolf"); 
-
-            if (aliveWereWolf != -1) {
-                System.out.println("Werewolf, It's your turn. Here are the alive players: ");
+            int[] aliveWereWolves = findAliveRoles(players, "Werewolf");
+            
+            if (aliveWereWolves.length > 0) {
+                System.out.println("Werewolves, It's your turn. Here are the alive players: ");
                 printAlivePlayer(players);
-
-                while (true) {
-                    System.out.println("Choose ONE player to kill:");
-                    if (sc.hasNextInt()) {
-                        int targetId = sc.nextInt();
-                        if (isValidTarget(targetId, players, players[aliveWereWolf].getID())) {
-                            players[targetId - 1].kill();
-                            break;
+                
+                // 收集所有狼人的投票
+                int[] wolfVotes = new int[n];
+                for (int wolfIdx : aliveWereWolves) {
+                    System.out.println("Werewolf Player " + (wolfIdx + 1) + ", choose ONE player to kill:");
+                    while (true) {
+                        if (sc.hasNextInt()) {
+                            int targetId = sc.nextInt();
+                            if (isValidTarget(targetId, players, players[wolfIdx].getID())) {
+                                wolfVotes[targetId - 1]++;
+                                break;
+                            } else {
+                                System.out.println("Invalid target. Choose again:");
+                            }
                         } else {
-                            System.out.println("Invalid target.");
+                            sc.next();
                         }
-                    } else { sc.next(); }
+                    }
                 }
+                
+                // 找出最高票的目標
+                int maxWolfVotes = 0;
+                for (int v : wolfVotes) maxWolfVotes = Math.max(maxWolfVotes, v);
+                
+                int[] killCandidates = new int[n];
+                int killCount = 0;
+                for (int i = 0; i < n; i++) {
+                    if (wolfVotes[i] == maxWolfVotes) killCandidates[killCount++] = i;
+                }
+                
+                int target = killCandidates[rand.nextInt(killCount)];
+                players[target].kill();
+                System.out.println("Werewolves killed Player " + (target + 1) + ".");
             } else {
                 System.out.println("No werewolf alive. Skipping wolf phase.");
             }
 
             // --- 【升級】預言家階段 (Night Abilities) ---
-            int aliveSeer = findAliveRole(players, "Seer");
-            if (aliveSeer != -1) {
+            int[] aliveSeers = findAliveRoles(players, "Seer");
+            if (aliveSeers.length > 0) {
+                int aliveSeer = aliveSeers[0]; // 取第一個預言家
                 System.out.println("\nSeer, It's your turn. Here are the alive players: ");
                 printAlivePlayer(players);
                 
@@ -157,22 +197,50 @@ public class TeachingWerewolfGame { // 順手幫您修正了類別名稱的拼�
             if (checkWinCondition(players, n)) break;
 
             printAlivePlayer(players);
-            System.out.println("Choose ONE player to vote out:");
-            if (sc.hasNextInt()) {
-                int voteId = sc.nextInt();
-                if (voteId >= 1 && voteId <= n && players[voteId - 1].isAlive()) {
-                    players[voteId - 1].kill();
-                    System.out.println("Player " + voteId + " was voted out.");
-                    
-                    // 【升級】小丑特殊獲勝條件 (Neutral Camp)
-                    if (players[voteId - 1].getRole().equals("Jester")) {
-                        System.out.println("\n*** JESTER WINS! The Neutral camp tricked the village! ***");
-                        gameOver = true;
-                        break;
+            
+            // 收集所有存活玩家的投票
+            int[] votes = new int[n];
+            for (int i = 0; i < n; i++) {
+                if (players[i].isAlive()) {
+                    System.out.println("Player " + (i+1) + ", choose ONE player to vote out:");
+                    while (true) {
+                        if (sc.hasNextInt()) {
+                            int voteId = sc.nextInt();
+                            if (voteId >= 1 && voteId <= n && players[voteId - 1].isAlive()) {
+                                votes[voteId - 1]++;
+                                break;
+                            } else {
+                                System.out.println("Invalid target. Choose again:");
+                            }
+                        } else {
+                            sc.next();
+                        }
                     }
                 }
-            } else {
-                sc.next();
+            }
+            
+            // 找出最高票數
+            int maxVotes = 0;
+            for (int v : votes) maxVotes = Math.max(maxVotes, v);
+            
+            // 收集最高票的玩家
+            int[] candidates = new int[n];
+            int count = 0;
+            for (int i = 0; i < n; i++) {
+                if (votes[i] == maxVotes) candidates[count++] = i;
+            }
+            
+            // 如果有多人同票，隨機選一個
+            int votedOut = candidates[rand.nextInt(count)];
+            
+            players[votedOut].kill();
+            System.out.println("Player " + (votedOut + 1) + " was voted out with " + maxVotes + " votes.");
+            
+            // 【升級】小丑特殊獲勝條件 (Neutral Camp)
+            if (players[votedOut].getRole().equals("Jester")) {
+                System.out.println("\n*** JESTER WINS! The Neutral camp tricked the village! ***");
+                gameOver = true;
+                break;
             }
 
             // 白天投票完再次檢查勝負
@@ -184,14 +252,22 @@ public class TeachingWerewolfGame { // 順手幫您修正了類別名稱的拼�
         }
     }
 
-    // --- 【升級】通用的尋找存活角色方法 (取代原本只能找狼人的方法) ---
-    public static int findAliveRole(Player[] players, String targetRole) {
+    // --- 【升級】通用的尋找所有存活角色方法 ---
+    public static int[] findAliveRoles(Player[] players, String targetRole) {
+        int count = 0;
         for (int i = 0; i < players.length; i++) {
             if (players[i].isAlive() && players[i].getRole().equals(targetRole)) {
-                return i;
+                count++;
             }
         }
-        return -1;
+        int[] indices = new int[count];
+        int idx = 0;
+        for (int i = 0; i < players.length; i++) {
+            if (players[i].isAlive() && players[i].getRole().equals(targetRole)) {
+                indices[idx++] = i;
+            }
+        }
+        return indices;
     }
 
     public static void printAlivePlayer(Player[] players) {

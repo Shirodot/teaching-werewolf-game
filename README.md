@@ -39,3 +39,5 @@
 3. 輸入以下指令編譯 Java 檔案：
    ```bash
    javac TeachingWerewolfGame.java
+4. java TeachingWerewolfGame.java
+5. java TeachingWerewolfGame
